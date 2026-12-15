@@ -4,6 +4,10 @@ struct StopwatchView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var stopwatch = StopwatchModel()
     @StateObject private var voice = VoiceCommandListener()
+    @EnvironmentObject private var store: PurchaseStore
+    @State private var showPaywall = false
+    /// 首次启动介绍一次 Pro（否则用户发现不了语音功能），之后只在用户点按时出现。
+    @AppStorage("didShowIntroPaywall") private var didShowIntroPaywall = false
 
     var body: some View {
         ZStack {
@@ -20,10 +24,21 @@ struct StopwatchView: View {
                     .foregroundStyle(Color.secondary.opacity(0.85))
                     .padding(.top, 16)
                     .padding(.bottom, 10)
-                Text(voice.statusMessage)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(voice.isListening ? Color.mint : Color.orange)
+                if store.access.includesPro {
+                    Text(voice.statusMessage)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(voice.isListening ? Color.mint : Color.orange)
+                        .padding(.bottom, 14)
+                } else {
+                    Button {
+                        showPaywall = true
+                    } label: {
+                        Label("VOICE CONTROL IS A PRO FEATURE", systemImage: "lock.fill")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(Color.orange)
+                    }
                     .padding(.bottom, 14)
+                }
                 controls
                 lapList
             }
@@ -32,8 +47,12 @@ struct StopwatchView: View {
             .padding(.bottom, 6)
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showPaywall) {
+            PaywallView()
+                .environmentObject(store)
+        }
         .onAppear {
-            voice.requestAccessAndStart()
+            syncProFeatures()
             applyPendingSystemAction()
         }
         .onDisappear {
@@ -42,35 +61,103 @@ struct StopwatchView: View {
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
+                // 回到前台重算资格，试用到期能及时生效。
+                Task { await store.refresh() }
                 applyPendingSystemAction()
             } else if newPhase == .background {
                 stopwatch.endAwakeWindow()
+            }
+        }
+        .onChange(of: store.access.includesPro) { _, _ in
+            syncProFeatures()
+        }
+        .onChange(of: store.hasLoadedEntitlements) { _, loaded in
+            guard loaded else { return }
+            applyPendingSystemAction()
+            if store.access == .trialAvailable && !didShowIntroPaywall {
+                didShowIntroPaywall = true
+                showPaywall = true
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: MarkLapActionStore.didQueueAction)) { _ in
             applyPendingSystemAction()
         }
         .onChange(of: voice.commandSequence) { _, _ in
-            guard let command = voice.latestCommand else { return }
+            guard store.access.includesPro, let command = voice.latestCommand else { return }
             stopwatch.handle(command)
         }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("PRECISION TIMER")
-                .font(.caption.weight(.bold))
-                .tracking(2)
-                .foregroundStyle(Color.mint)
-            Text("Eyes-up timing")
-                .font(.largeTitle.weight(.bold))
-                .foregroundStyle(.white)
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("PRECISION TIMER")
+                    .font(.caption.weight(.bold))
+                    .tracking(2)
+                    .foregroundStyle(Color.mint)
+                Text("Eyes-up timing")
+                    .font(.largeTitle.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 8)
+            proBadge
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// 右上角的 Pro 状态标记；没买断时点按打开付费墙。
+    private var proBadge: some View {
+        let isUnlocked = store.access == .unlocked
+        return Button {
+            showPaywall = true
+        } label: {
+            Text(badgeText)
+                .font(.caption.weight(.bold))
+                .tracking(1.2)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .foregroundStyle(isUnlocked ? Color.mint : Color(red: 0.04, green: 0.15, blue: 0.15))
+                .background(isUnlocked ? Color.mint.opacity(0.15) : Color.mint, in: Capsule())
+        }
+        .disabled(isUnlocked)
+        .accessibilityLabel(isUnlocked ? "MarkLap Pro unlocked" : "MarkLap Pro options")
+    }
+
+    private var badgeText: String {
+        switch store.access {
+        case .unlocked:
+            return "PRO"
+        case .trial(let endsAt):
+            return "TRIAL · \(TrialPolicy.daysLeft(until: endsAt, now: Date()))D"
+        case .trialAvailable:
+            return "TRY PRO FREE"
+        case .trialEnded:
+            return "GET PRO"
+        }
+    }
+
+    /// 按资格开关语音监听与报时。免费用户不会被弹麦克风/语音识别权限。
+    private func syncProFeatures() {
+        let hasPro = store.access.includesPro
+        stopwatch.audioCoachingEnabled = hasPro
+        if hasPro {
+            voice.requestAccessAndStart()
+        } else {
+            voice.stopListening()
+        }
+    }
+
     private func applyPendingSystemAction() {
+        // 权益没读完前先别处理，免得 Siri 冷启动时把已付费用户误拦到付费墙。
+        guard store.hasLoadedEntitlements else { return }
         guard let action = MarkLapActionStore.takePendingAction() else { return }
+        guard store.access.includesPro else {
+            showPaywall = true
+            return
+        }
         switch action {
         case .start:
             stopwatch.handle(.start)
@@ -117,12 +204,18 @@ struct StopwatchView: View {
             .accessibilityHint(stopwatch.isRunning ? "Records a lap" : "Resets the stopwatch")
 
             Button {
-                voice.restartListening()
+                if store.access.includesPro {
+                    voice.restartListening()
+                } else {
+                    showPaywall = true
+                }
             } label: {
-                Image(systemName: voice.isListening ? "mic.fill" : "mic.slash.fill")
+                Image(systemName: store.access.includesPro
+                      ? (voice.isListening ? "mic.fill" : "mic.slash.fill")
+                      : "lock.fill")
             }
-            .buttonStyle(VoiceButtonStyle(isActive: voice.isListening))
-            .accessibilityLabel("Restart voice commands")
+            .buttonStyle(VoiceButtonStyle(isActive: store.access.includesPro && voice.isListening))
+            .accessibilityLabel(store.access.includesPro ? "Restart voice commands" : "Unlock voice commands")
         }
     }
 
@@ -217,6 +310,15 @@ final class StopwatchModel: ObservableObject {
     private var lastTickedSecond = 0
     private var awakeWindowRelease: DispatchWorkItem?
 
+    /// 报时和节拍音属于 Pro 功能（试用中或已买断才开）。
+    var audioCoachingEnabled = false {
+        didSet {
+            guard audioCoachingEnabled != oldValue, !audioCoachingEnabled else { return }
+            metronome.stop()
+            announcer.stop()
+        }
+    }
+
     var displayTime: DisplayTime { Self.displayTime(for: elapsed) }
     var hasElapsed: Bool { elapsed > 0 }
 
@@ -306,6 +408,11 @@ final class StopwatchModel: ObservableObject {
         let seconds = Int(elapsed.rounded(.down))
         guard seconds > lastTickedSecond else { return }
         lastTickedSecond = seconds
+        guard audioCoachingEnabled else {
+            // 不出声，但报时进度照常推进：中途开通 Pro 时不会补报早已过去的整点。
+            while seconds >= nextAnnouncementSecond { advanceAnnouncementSchedule() }
+            return
+        }
         if !announceMilestoneIfNeeded() {
             metronome.tick()
         }
@@ -330,6 +437,12 @@ final class StopwatchModel: ObservableObject {
         // Advance the schedule only after speaking, so 60, 90, 120… aren't skipped
         // when a frame arrives slightly late.
         announcer.speak(seconds: nextAnnouncementSecond)
+        advanceAnnouncementSchedule()
+        return true
+    }
+
+    /// 报时节奏：第一分钟每 10 秒，之后每 30 秒。
+    private func advanceAnnouncementSchedule() {
         switch nextAnnouncementSecond {
         case 50:
             nextAnnouncementSecond = 60
@@ -338,7 +451,6 @@ final class StopwatchModel: ObservableObject {
         default:
             nextAnnouncementSecond += 30
         }
-        return true
     }
 
     static func format(_ interval: TimeInterval) -> String {
@@ -358,4 +470,5 @@ final class StopwatchModel: ObservableObject {
 
 #Preview {
     StopwatchView()
+        .environmentObject(PurchaseStore())
 }

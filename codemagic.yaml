@@ -14,6 +14,13 @@ workflows:
       vars:
         BUNDLE_ID: "com.bluebay33.volumestopwatch"
     scripts:
+      - name: 试用逻辑回归检查
+        script: |
+          # 纯 Foundation 逻辑，单独编译运行；任一检查失败即中止构建。
+          swiftc "$CM_BUILD_DIR/VolumeStopwatch/TrialPolicy.swift" \
+            "$CM_BUILD_DIR/Tests/TrialPolicyChecks/main.swift" \
+            -o /tmp/trialchecks
+          /tmp/trialchecks
       - name: 设置 TestFlight build 号
         script: |
           # 工程使用 Xcode 自动生成 Info.plist，因此直接更新 build setting。
