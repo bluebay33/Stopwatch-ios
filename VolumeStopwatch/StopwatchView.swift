@@ -6,7 +6,7 @@ struct StopwatchView: View {
     @StateObject private var voice = VoiceCommandListener()
     @EnvironmentObject private var store: PurchaseStore
     @State private var showPaywall = false
-    /// 首次启动介绍一次 Pro（否则用户发现不了语音功能），之后只在用户点按时出现。
+    /// 首次启动弹一次付费墙：说明 7 天试用已开始（否则用户发现不了语音功能），之后只在用户点按时出现。
     @AppStorage("didShowIntroPaywall") private var didShowIntroPaywall = false
 
     var body: some View {
@@ -47,7 +47,7 @@ struct StopwatchView: View {
             .padding(.bottom, 6)
         }
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showPaywall) {
+        .sheet(isPresented: $showPaywall, onDismiss: { syncProFeatures() }) {
             PaywallView()
                 .environmentObject(store)
         }
@@ -74,10 +74,11 @@ struct StopwatchView: View {
         .onChange(of: store.hasLoadedEntitlements) { _, loaded in
             guard loaded else { return }
             applyPendingSystemAction()
-            if store.access == .trialAvailable && !didShowIntroPaywall {
+            if store.access != .unlocked && !didShowIntroPaywall {
                 didShowIntroPaywall = true
                 showPaywall = true
             }
+            syncProFeatures()
         }
         .onReceive(NotificationCenter.default.publisher(for: MarkLapActionStore.didQueueAction)) { _ in
             applyPendingSystemAction()
@@ -102,7 +103,10 @@ struct StopwatchView: View {
                     .minimumScaleFactor(0.7)
             }
             Spacer(minLength: 8)
-            proBadge
+            // 权益读完再显示，免得已买断用户启动瞬间闪一下 "GET PRO"。
+            if store.hasLoadedEntitlements {
+                proBadge
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -132,20 +136,21 @@ struct StopwatchView: View {
             return "PRO"
         case .trial(let endsAt):
             return "TRIAL · \(TrialPolicy.daysLeft(until: endsAt, now: Date()))D"
-        case .trialAvailable:
-            return "TRY PRO FREE"
         case .trialEnded:
             return "GET PRO"
         }
     }
 
-    /// 按资格开关语音监听与报时。免费用户不会被弹麦克风/语音识别权限。
+    /// 按资格开关语音监听与报时。试用到期且没买断的用户不会被弹麦克风/语音识别权限。
     private func syncProFeatures() {
         let hasPro = store.access.includesPro
         stopwatch.audioCoachingEnabled = hasPro
-        if hasPro {
+        // 首次启动的介绍页还没出现、或付费墙正开着时先不启动监听，
+        // 免得麦克风权限弹窗压在介绍页上；付费墙关闭（onDismiss）后再启动。
+        let introPending = !didShowIntroPaywall && store.access != .unlocked
+        if hasPro && !showPaywall && !introPending {
             voice.requestAccessAndStart()
-        } else {
+        } else if !hasPro {
             voice.stopListening()
         }
     }

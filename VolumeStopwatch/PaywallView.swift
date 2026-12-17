@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// MarkLap Pro 付费墙。
-/// 审核指南 3.1.1 要求：开始试用前写清楚试用时长、到期后哪些功能不能用、之后要付多少钱。
+/// 首次打开时弹出一次，说明 7 天试用已开始、到期后哪些功能不能用、买断要付多少钱；
+/// 之后从主界面右上角的标记进入。
 struct PaywallView: View {
     @EnvironmentObject private var store: PurchaseStore
     @Environment(\.dismiss) private var dismiss
@@ -64,9 +65,9 @@ struct PaywallView: View {
         } message: {
             Text(store.errorMessage ?? "")
         }
-        .onChange(of: store.access) { oldValue, newValue in
-            // 刚开始试用或刚买断就自动关闭。
-            if newValue == .unlocked || (!oldValue.includesPro && newValue.includesPro) {
+        .onChange(of: store.access) { _, newValue in
+            // 买断成功（或恢复购买成功）就自动关闭。
+            if newValue == .unlocked {
                 dismiss()
             }
         }
@@ -75,22 +76,22 @@ struct PaywallView: View {
     @ViewBuilder
     private var actions: some View {
         VStack(spacing: 12) {
-            if store.access == .trialAvailable {
-                Button {
-                    Task { await store.startTrial() }
-                } label: {
-                    Text("Start \(TrialPolicy.trialDays)-Day Free Trial")
-                }
-                .buttonStyle(PaywallButtonStyle(prominent: true))
-            }
-
             if store.access != .unlocked {
                 Button {
                     Task { await store.unlock() }
                 } label: {
                     Text(unlockTitle)
                 }
-                .buttonStyle(PaywallButtonStyle(prominent: store.access != .trialAvailable))
+                .buttonStyle(PaywallButtonStyle(prominent: true))
+
+                if case .trial = store.access {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Text("Continue Free Trial")
+                    }
+                    .buttonStyle(PaywallButtonStyle(prominent: false))
+                }
 
                 Button("Restore Purchases") {
                     Task { await store.restore() }
@@ -140,8 +141,6 @@ struct PaywallView: View {
 
     private var statusLine: String {
         switch store.access {
-        case .trialAvailable:
-            return "Try every Pro feature free for \(TrialPolicy.trialDays) days."
         case .trial(let endsAt):
             let days = TrialPolicy.daysLeft(until: endsAt, now: Date())
             return "Free trial: \(days) day\(days == 1 ? "" : "s") left."
@@ -154,9 +153,9 @@ struct PaywallView: View {
 
     private var finePrint: String {
         switch store.access {
-        case .trialAvailable:
-            return "The \(TrialPolicy.trialDays)-day trial is free, doesn't renew, and never charges you. When it ends, voice commands, spoken time calls and Siri shortcuts stop working until you unlock MarkLap Pro with a one-time purchase of \(priceText). The stopwatch and laps keep working either way."
-        case .trial, .trialEnded:
+        case .trial:
+            return "Your \(TrialPolicy.trialDays)-day free trial started when you first opened MarkLap. It costs nothing and never charges you. When it ends, voice commands, spoken time calls and Siri shortcuts stop working until you unlock MarkLap Pro with a one-time purchase of \(priceText). No subscription. The stopwatch and laps keep working either way."
+        case .trialEnded:
             return "MarkLap Pro is a one-time purchase of \(priceText). No subscription. The stopwatch and laps keep working either way."
         case .unlocked:
             return ""
