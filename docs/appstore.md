@@ -60,9 +60,9 @@ SPOKEN TIME CALLS
 • MarkLap calls out your elapsed time: every 10 seconds for the first minute, then every 30 seconds.
 • A soft tick marks each second in between, so you never need to look down.
 
-SIRI AND SHORTCUTS
-• "Hey Siri, Start MarkLap" / "Hey Siri, Stop MarkLap".
-• Works from the Shortcuts app and the Action button.
+SHORTCUTS AND THE ACTION BUTTON
+• Start or stop MarkLap from the Shortcuts app, or assign it to the Action button.
+• You can also ask Siri to "Start MarkLap" or "Stop MarkLap".
 
 PRECISE LAPS
 • Hundredth-of-a-second display.
@@ -76,7 +76,7 @@ BUILT TO STAY OUT OF THE WAY
 Great for running intervals, swimming, rowing, strength sets, coaching, and any drill where you'd rather not touch your phone.
 
 FREE TO DOWNLOAD
-The stopwatch and laps are free forever. Voice control, spoken time calls and Siri are part of MarkLap Pro: try them free for 7 days, then unlock them with a single one-time purchase. No subscription.
+The stopwatch and laps are free forever. Voice control, spoken time calls and Shortcuts actions are part of MarkLap Pro: try them free for 7 days, then unlock them with a single one-time purchase. No subscription.
 ```
 
 **关键词（≤100，逗号分隔不留空格）**
@@ -92,7 +92,7 @@ MarkLap does not require an account or login.
 Microphone and Speech Recognition are used only to listen for the voice commands "Start", "Go", "Stop" and "Reset" while the app is open. Audio is not recorded, stored, or sent to us. Recognition runs on-device when supported; otherwise it is handled by Apple's Speech framework.
 
 In-app purchase: "MarkLap Pro" (non-consumable), a one-time unlock of the Pro features.
-Pro features are voice commands, spoken time calls and Siri shortcuts. The stopwatch and laps are always free.
+Pro features are in-app voice commands, spoken time calls and Shortcuts actions (Start MarkLap / Stop MarkLap, also available to Siri and the Action button). The stopwatch and laps are always free.
 Free trial: Pro features are free for 7 days from the first launch, with no purchase or sign-up. On first launch the MarkLap Pro screen explains the trial length, what stops working afterwards, and the one-time price. App Store Connect no longer offers a $0 price for a "7-Day Trial" in-app purchase, so the trial is tracked on the device. "Restore Purchases" is on the same screen.
 
 How to test:
@@ -101,7 +101,7 @@ How to test:
 3. Say "Go" - the stopwatch starts and the elapsed time is announced aloud.
 4. Tap "Lap" to record splits.
 5. Say "Stop" - the stopwatch stops and resets.
-Siri: say "Start MarkLap" or "Stop MarkLap".
+Shortcuts: open the Shortcuts app, find MarkLap under App Shortcuts, and run "Start MarkLap" or "Stop MarkLap". The same actions can be triggered by saying "Start MarkLap" to Siri (Siri language set to English); if Siri does not respond, please use the Shortcuts app.
 The Pro screen can be reopened from the badge in the top-right corner.
 ```
 
@@ -164,7 +164,7 @@ TestFlight 里的购买走沙盒，不真扣钱。前提是付费 App 协议已�
 
 1. 首次打开 → 自动弹付费墙，写着 "Free trial: 7 days left"；此时**不弹**麦克风权限
 2. 点 Continue Free Trial → 付费墙关闭 → 弹麦克风/语音识别权限 → 右上角标记 TRIAL · 7D
-3. 语音 "Go"/"Stop"、报时、节拍音、Siri "Start MarkLap" 都能用
+3. 语音 "Go"/"Stop"、报时、节拍音、快捷指令 App 里的 Start MarkLap 都能用；Siri "Start MarkLap" 要 Siri 语言是英文，切换语言后先手动打开一次 App 才认（2026-12-17 实测）
 4. 用几天后删掉 App 重装 → 付费墙会再弹一次（"弹过"的标记存在 UserDefaults，随 App 一起删了，属正常），但剩余天数**没重置**
 5. 点标记 → Unlock Forever · $2.99 → 沙盒购买 → 付费墙自动关闭 → 标记变 PRO
 6. 删掉 App 重装 → 标记直接是 PRO（权益随 Apple ID）；或点 Restore Purchases
@@ -189,6 +189,7 @@ TestFlight 里的购买走沙盒，不真扣钱。前提是付费 App 协议已�
 
 ## 6. 风险
 
+- **Siri 识别不稳定**（2026-12-17 实测：听懂时秒表正常启动，没听清就没反应；"MarkLap" 不是常见词）。对策：付费墙和描述把 Siri 降为附带说明、主推快捷指令/动作按钮；口令加了多种说法 + Info.plist `INAlternativeAppNames`（"Mark Lap"，对 App Shortcuts 是否生效未确认）；审核备注写了用快捷指令 App 兜底
 - **4.3 重复 App / 4.2 功能过少**：秒表 App 很多，这是最可能的拒因（推测）。文案和截图把"免手持语音 + 报时 + Siri"放在最前；被拒时申诉就讲这三点是同类里少见的。
 - **审核快不等于上线快**：worldcup-ios 过审当天，但商店能搜到拖了 8 天。过审后每天去商店实测能不能搜到。
 - **TestFlight 有效期**：build 20 还剩约 43 天过期，提交用新 build 21，不受影响。

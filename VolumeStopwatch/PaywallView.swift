@@ -33,9 +33,9 @@ struct PaywallView: View {
                         feature(icon: "speaker.wave.2.fill",
                                 title: "Spoken time calls",
                                 detail: "Hear your time every 10 seconds for the first minute, then every 30 seconds, with a soft tick in between.")
-                        feature(icon: "waveform",
-                                title: "Siri & Shortcuts",
-                                detail: "\"Hey Siri, Start MarkLap\" or \"Stop MarkLap\", even from the Action button.")
+                        feature(icon: "bolt.fill",
+                                title: "Shortcuts & Action button",
+                                detail: "Start or stop MarkLap from the Shortcuts app or the Action button. You can also ask Siri to \"Start MarkLap\".")
                     }
 
                     Text("The stopwatch and laps are always free.")
@@ -154,7 +154,7 @@ struct PaywallView: View {
     private var finePrint: String {
         switch store.access {
         case .trial:
-            return "Your \(TrialPolicy.trialDays)-day free trial started when you first opened MarkLap. It costs nothing and never charges you. When it ends, voice commands, spoken time calls and Siri shortcuts stop working until you unlock MarkLap Pro with a one-time purchase of \(priceText). No subscription. The stopwatch and laps keep working either way."
+            return "Your \(TrialPolicy.trialDays)-day free trial started when you first opened MarkLap. It costs nothing and never charges you. When it ends, voice commands, spoken time calls and Shortcuts actions stop working until you unlock MarkLap Pro with a one-time purchase of \(priceText). No subscription. The stopwatch and laps keep working either way."
         case .trialEnded:
             return "MarkLap Pro is a one-time purchase of \(priceText). No subscription. The stopwatch and laps keep working either way."
         case .unlocked:

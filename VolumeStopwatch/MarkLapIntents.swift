@@ -49,9 +49,14 @@ struct MarkLapShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: StartMarkLapIntent(),
+            // "MarkLap" 不是常见单词，Siri 容易听不清；多给几种说法提高命中率。
+            // 每句都必须含 App 名（苹果规定）。备用读法见 Info.plist 的 INAlternativeAppNames。
             phrases: [
                 "Start \(.applicationName)",
-                "Begin \(.applicationName)"
+                "Begin \(.applicationName)",
+                "Start timer in \(.applicationName)",
+                "Start the stopwatch in \(.applicationName)",
+                "Start timing with \(.applicationName)"
             ],
             shortTitle: "Start MarkLap",
             systemImageName: "play.fill"
@@ -60,7 +65,9 @@ struct MarkLapShortcuts: AppShortcutsProvider {
             intent: StopMarkLapIntent(),
             phrases: [
                 "Stop \(.applicationName)",
-                "Reset \(.applicationName)"
+                "Reset \(.applicationName)",
+                "Stop timer in \(.applicationName)",
+                "Stop the stopwatch in \(.applicationName)"
             ],
             shortTitle: "Stop MarkLap",
             systemImageName: "stop.fill"
